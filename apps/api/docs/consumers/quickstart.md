@@ -5,7 +5,7 @@ sidebar:
   order: 10
 ---
 
-This part of the book is for a developer calling the API rather than building it. The examples
+This part is for a developer calling the API rather than building it. The examples
 use curl and `fetch`; any HTTP client works the same way.
 
 ## Base URL

@@ -40,7 +40,7 @@ as it is.
 | --- | --- | --- |
 | A business rule says no | `CourseRejected`, `CourseChanged` | A typed error in the `Result` → its own 4xx |
 | The database fails | Postgres is down; a stored row the schema cannot read | The store returns `DbError` in the `Result` → 500 |
-| A bug: anything else that throws | A defect in `saveCourse`'s own code; a throw outside a workflow | Inside a workflow, `UnexpectedError` in the `Result` → 500. Outside one, `toProblem` in `apps/api/src/http/factories.ts` → 500, unless it is an `http-errors` `HttpError` (auth's 401, body-parser's 413, routing's 404) or body-parser's malformed JSON, which it tags with status 400 without making an `HttpError` and which answers 400 `BAD_REQUEST`. An error merely shaped like one is still a 500 |
+| A bug: anything else that throws | A defect in `saveCourse`'s own code; a throw outside a workflow | Inside a workflow, `UnexpectedError` in the `Result` → 500. Outside one, `toProblem` in `apps/api/src/http/factories.ts` → 500, unless it is an `http-errors` `HttpError` (auth's 401, body-parser's 413, routing's 404) or body-parser's malformed JSON, a `SyntaxError` that `createError(400, err)` gives a status without making it an `HttpError`, which answers 400 `BAD_REQUEST`. An error merely shaped like one is still a 500 |
 
 `Promise<Result<T, E>>` can still reject, and TypeScript cannot rule that out. The types cover
 the first two kinds of failure and a bug inside a workflow; the global handler covers a bug

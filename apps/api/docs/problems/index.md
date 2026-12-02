@@ -8,7 +8,7 @@ sidebar:
 Every error body is RFC 9457 Problem Details. Its `type` is a URI that identifies the problem:
 the `code` in lower case with `_` as `-`, under `https://jagreehal.github.io/production-api-design-patterns/problems/`.
 RFC 9457 asks that a `type` URI, when dereferenced, give people documentation of the problem.
-Each page in this part is that documentation, and the type URL resolves to it on this book's
+Each page in this part is that documentation, and the type URL resolves to it on this
 site: `.../problems/course-changed` is [COURSE_CHANGED](course-changed.md).
 
 A client branches on `code` (or on `type`, which carries the same information), never on

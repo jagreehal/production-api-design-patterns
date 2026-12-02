@@ -42,10 +42,6 @@
     {
       "directory": "case-study",
       "label": "Case study: the course catalogue"
-    },
-    {
-      "directory": "appendix",
-      "label": "Appendix: The Design of Web APIs"
     }
   ]
 }

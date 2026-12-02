@@ -40,5 +40,5 @@ Details, sent as `application/problem+json`:
 **Why.** A client writes one error handler. The contract documents `code` as an open set on
 purpose: an enum would make each new code a breaking change for generated clients. The standard
 shape beats a home-made `{ code, message, requestId }` body: generic clients, gateways and tools
-read it without knowing this API (interoperability, chapter 9 of *The Design of Web APIs*), and
+read it without knowing this API, and
 our own members ride along as extensions.

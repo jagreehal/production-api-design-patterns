@@ -1,11 +1,11 @@
 ---
 title: "The example domain"
-summary: "What a course, an institution, the legacy admin app and /v1 are, and why the book's scenario is a new API built beside a legacy app that shares its data."
+summary: "What a course, an institution, the legacy admin app and /v1 are, and why the scenario is a new API built beside a legacy app that shares its data."
 sidebar:
   order: 10
 ---
 
-Every chapter of this book uses one example: a course catalogue. This part describes that domain
+Every chapter of this guide uses one example: a course catalogue. This part describes that domain
 in full, so the examples elsewhere have something solid behind them. You do not need to know
 anything about education to follow it.
 
@@ -29,7 +29,7 @@ maps each field to what a registrar sees.
 in it, and its spreadsheet import loads them in bulk. It enforces its rules in save hooks on its
 course model, and it keeps working while the new API is built.
 
-**`/v1`** is the new API this book builds: `/v1/courses`, served by `apps/api` over the core in
+**`/v1`** is the new API this guide builds: `/v1/courses`, served by `apps/api` over the core in
 `packages/core`. It writes the same `courses` tables as the legacy app, so either can read what
 the other wrote. Its rules are ported from the legacy save hooks, and its answers are documented
 in [Saving a course](./saving-a-course.md).
@@ -39,7 +39,7 @@ in [Saving a course](./saving-a-course.md).
 A tutorial API usually starts from an empty database. Few production APIs do. Far more often a
 new service grows beside an old one, takes over one domain at a time, and shares its data until
 the old code can be switched off: the strangler pattern. That is the realistic case, and it is
-where most of the hard decisions in this book come from:
+where most of the hard decisions in this guide come from:
 
 - the old app keeps writing rows the new rules would refuse, so reads must tolerate them
   ([Strict writes, tolerant reads](../security/strict-writes-tolerant-reads.md));

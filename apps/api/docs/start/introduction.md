@@ -1,11 +1,11 @@
 ---
 title: Introduction
-summary: What this book teaches, who it is for, and how each chapter is written.
+summary: What this guide teaches, who it is for, and how each chapter is written.
 sidebar:
   order: 10
 ---
 
-This book builds one HTTP API the way you would run it in production, and explains every decision
+This guide builds one HTTP API the way you would run it in production, and explains every decision
 on the way. The API is small on purpose: one resource, a **course** in a catalogue that an
 institution (a school, a university, a training provider) manages. Small enough to read in full,
 big enough to need everything a real service needs: authentication, concurrency control, safe
@@ -43,11 +43,9 @@ Every example comes from the repository, and the tests named in each chapter pro
 7. [Using the API](../consumers/quickstart.md): the same API from the client's side.
 
 [Problem types](../problems/index.md) documents every error the API sends. The
-[case study](../case-study/the-example-domain.md) explains the course domain the examples use, and
-the [appendix](../appendix/design-review.md) checks the API chapter by chapter against Arnaud
-Lauret's *The Design of Web APIs*.
+[case study](../case-study/the-example-domain.md) explains the course domain the examples use.
 
-## What this book leaves out
+## What this guide leaves out
 
 Each of these was considered and left out, for a reason that may not hold for your API:
 

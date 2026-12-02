@@ -5,8 +5,8 @@ the version you might write first, the version kept, and why. The example is a c
 that schools, universities and training providers manage, served by Express 5 over a TypeScript
 core, Postgres and Drizzle, with Kong in front.
 
-**Read the book:** the pages under [`apps/api/docs/`](apps/api/docs/start/introduction.md), published as a site to
-GitHub Pages by `.github/workflows/pages.yml`. To read it locally, run `cd apps/api && pnpm docs:dev`.
+**Read the docs:** the pages under [`apps/api/docs/`](apps/api/docs/start/introduction.md), published as a site to
+GitHub Pages by `.github/workflows/pages.yml`. To read them locally, run `cd apps/api && pnpm docs:dev`.
 
 ## Contents
 
@@ -20,8 +20,7 @@ GitHub Pages by `.github/workflows/pages.yml`. To read it locally, run `cd apps/
 6. [Running it in production](apps/api/docs/operations/running-in-production.md): probes, shutdown, migrations, traces, alerts, runbooks
 7. [Using the API](apps/api/docs/consumers/quickstart.md): the client's side
 
-[Problem types](apps/api/docs/problems/index.md) · [Case study](apps/api/docs/case-study/the-example-domain.md) ·
-[Appendix: *The Design of Web APIs*](apps/api/docs/appendix/design-review.md)
+[Problem types](apps/api/docs/problems/index.md) · [Case study](apps/api/docs/case-study/the-example-domain.md)
 
 ## Run it
 
@@ -36,7 +35,7 @@ tokens, the CLI, the web app and the gateway.
 
 ```
 packages/core   @catalogue/core   the domain: rules, Postgres stores (Drizzle), auth, telemetry setup
-apps/api       @catalogue/api   Express 5 + express-zod-api: HTTP in, core call, JSON out; the book
+apps/api       @catalogue/api   Express 5 + express-zod-api: HTTP in, core call, JSON out; the docs
 apps/cli       @catalogue/cli   argv in, core call, JSON on stdout
 apps/web       @catalogue/web   TanStack Start server functions call the core in-process
 gateway/                        Kong: TLS, rate limits, request ids, trace start

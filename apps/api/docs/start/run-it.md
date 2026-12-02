@@ -93,7 +93,7 @@ The image runs as `NODE_ENV=production`, so it refuses to start without a `postg
 migration job. [Zero-downtime migrations](../operations/zero-downtime-migrations.md) explains why
 it runs apart from the server.
 
-## This book
+## These docs
 
 ```sh
 cd apps/api

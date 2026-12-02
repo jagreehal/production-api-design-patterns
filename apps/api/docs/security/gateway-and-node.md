@@ -7,7 +7,7 @@ sidebar:
 
 A production API runs behind an API gateway: Kong, or an implementation of the Kubernetes Gateway
 API such as Kong Ingress or Envoy Gateway. The gateway decides which traffic reaches your pods.
-Your Node code validates each request and answers it. This part of the book is about drawing that
+Your Node code validates each request and answers it. This part is about drawing that
 line, then hardening what sits on the Node side of it.
 
 **First attempt.** Rate limiting, TLS and request timeouts in Express middleware.

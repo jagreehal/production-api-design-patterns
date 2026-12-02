@@ -26,8 +26,8 @@ const { statusCode, message, expose } =
 ```
 
 - Only `ApiProblem` messages, which we write for the public, reach clients.
-- A gotcha: body-parser's malformed-JSON error is a `SyntaxError` it tags with `status: 400`
-  itself, not an `HttpError`, so this rule alone would turn it into a 500. `toProblem` matches it first and
+- A gotcha: body-parser wraps a malformed-JSON error with `createError(400, err)`, which adds
+  `status` and `expose` but leaves it a `SyntaxError`, not an `HttpError`, so this rule alone would turn it into a 500. `toProblem` matches it first and
   answers `400 BAD_REQUEST` with a fixed `detail`, because the parser's message quotes the body.
 - Every other error becomes `500 INTERNAL_ERROR` with a generic message and the `requestId`.
 - The cause goes to the span and one log line, with values redacted (Postgres's `Key (institution_id,

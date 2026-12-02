@@ -137,7 +137,7 @@ function toProblem(error: Error): ApiProblem {
     return validationProblem(error.cause);
   }
 
-  // body-parser marks the JSON.parse SyntaxError itself with status 400, so it is no HttpError.
+  // body-parser wraps it with createError(400, err): status and expose are added, but it stays a SyntaxError.
   // Its message quotes the body, so the client gets a fixed one.
   if (MalformedJson.safeParse(error).success) {
     return new ApiProblem({

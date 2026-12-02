@@ -5,7 +5,7 @@
  */
 
 /*
- * Public Sans for reading, Source Serif 4 for headings, so the site reads as a book. Both SIL Open
+ * Public Sans for reading, Source Serif 4 for headings. Both SIL Open
  * Font License, from @fontsource-variable.
  */
 @font-face {
@@ -140,4 +140,9 @@ main h2,
 main h3 {
   font-family: var(--font-serif);
   letter-spacing: -0.01em;
+}
+
+/* The service page's message-flow panel: the API's events are not modelled as catalog events, so it only says "no events". */
+[data-graph]:has([aria-label='Message flow']) {
+  display: none;
 }

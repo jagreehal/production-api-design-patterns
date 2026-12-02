@@ -5,8 +5,8 @@ sidebar:
   order: 40
 ---
 
-Chapter 16 of *The Design of Web APIs* asks for guidelines even when one team owns one API:
-short recipes, each with a reason. This page closes the part: it gathers the decisions the earlier pages
+Guidelines pay off even when one team owns one API: short recipes, each with a reason. This page
+closes the part: it gathers the decisions the earlier pages
 made one by one, so a new domain starts from them. Each says why, and where a test or the code
 holds it; follow the links for the full argument.
 
@@ -21,7 +21,7 @@ See [Names and units](../http/names-and-units.md).
   knows what an id points at from its name. Where: `course-contract.ts`.
 - **Problem types are the code in kebab case**: `COURSE_CHANGED` is
   `https://jagreehal.github.io/production-api-design-patterns/problems/course-changed`, which resolves to the
-  code's page in this book. Why: one name, two forms, never out of step, and the URL explains itself. Where: `sendProblem` in `src/http/factories.ts`.
+  code's page in these docs. Why: one name, two forms, never out of step, and the URL explains itself. Where: `sendProblem` in `src/http/factories.ts`.
 - **operationIds are verbNoun** (`createCourse`, `findCourses`, `getReady`). Why: code
   generators turn them into method names. Where: `contract.test.ts` requires one on every
   operation.
