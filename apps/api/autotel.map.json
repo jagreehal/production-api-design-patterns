@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-02T14:37:24.355Z",
+  "framework": "express-zod-api",
+  "projectName": "@catalogue/api",
+  "score": 100,
+  "routes": [
+    {
+      "kind": "api",
+      "method": "POST",
+      "path": "/v1/courses",
+      "file": "src/http/routes/courses.ts",
+      "handler": {
+        "line": 98,
+        "column": 5
+      },
+      "framework": "express-zod-api",
+      "id": "POST /v1/courses (src/http/routes/courses.ts)",
+      "checks": {
+        "trace": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "audit": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "kind": "api",
+      "method": "GET",
+      "path": "/v1/courses/:id",
+      "file": "src/http/routes/courses.ts",
+      "handler": {
+        "line": 170,
+        "column": 5
+      },
+      "framework": "express-zod-api",
+      "id": "GET /v1/courses/:id (src/http/routes/courses.ts)",
+      "checks": {
+        "trace": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "audit": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "kind": "api",
+      "method": "PUT",
+      "path": "/v1/courses/:id",
+      "file": "src/http/routes/courses.ts",
+      "handler": {
+        "line": 122,
+        "column": 5
+      },
+      "framework": "express-zod-api",
+      "id": "PUT /v1/courses/:id (src/http/routes/courses.ts)",
+      "checks": {
+        "trace": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "audit": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    },
+    {
+      "kind": "api",
+      "method": "PATCH",
+      "path": "/v1/courses/:id",
+      "file": "src/http/routes/courses.ts",
+      "handler": {
+        "line": 146,
+        "column": 5
+      },
+      "framework": "express-zod-api",
+      "id": "PATCH /v1/courses/:id (src/http/routes/courses.ts)",
+      "checks": {
+        "trace": {
+          "status": "pass"
+        },
+        "context": {
+          "status": "pass"
+        },
+        "structured-errors": {
+          "status": "pass"
+        },
+        "error-handling": {
+          "status": "n/a"
+        },
+        "audit": {
+          "status": "n/a"
+        }
+      },
+      "suggestions": {},
+      "sensitivity": {
+        "level": "none",
+        "reasons": []
+      },
+      "score": 100
+    }
+  ]
+}

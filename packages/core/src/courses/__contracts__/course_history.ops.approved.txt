@@ -1,0 +1,27 @@
+[
+  {
+    "op": "add",
+    "path": "/assessments/1",
+    "value": {
+      "id": "00000000-0000-4000-8000-dddddddddddd",
+      "name": "Coursework",
+      "weight": 50
+    }
+  },
+  {
+    "op": "add",
+    "path": "/previousCodes/1",
+    "value": "CS099"
+  },
+  {
+    "op": "remove",
+    "originalValue": "CS101",
+    "path": "/code"
+  },
+  {
+    "op": "replace",
+    "originalValue": "Before",
+    "path": "/title",
+    "value": "After"
+  }
+]

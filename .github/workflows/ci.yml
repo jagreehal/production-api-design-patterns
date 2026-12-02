@@ -1,0 +1,64 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the drift gate compares with the base branch
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm audit --prod --audit-level high
+      - run: pnpm -s secrets:scan
+      - name: .env.example matches the API's env schema
+        working-directory: apps/api
+        run: pnpm -s env:example && git diff --exit-code .env.example
+      - name: Breaking API changes
+        # Fails the PR on a breaking change to /v1. A deliberate one (before the first release, or
+        # on the way to /v2) carries the breaking-change label, so it is a decision someone made.
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'breaking-change')
+        working-directory: apps/api
+        run: pnpm exec autocatalog check . --base-ref origin/${{ github.base_ref }} --format github
+
+  # The production image, against a real Postgres: migrations, startup, readiness, a 401.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/image-smoke.sh
+
+  # Kong in front of the API: every edge rule in gateway/kong.yml, from outside.
+  gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @catalogue/core build
+      - name: Start the API on :3001
+        working-directory: apps/api
+        run: |
+          TRUST_INCOMING_TRACE=true pnpm dev:memory > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -sf localhost:3001/ready && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+      - run: pnpm gateway:up
+      - run: pnpm gateway:smoke
+      - name: Logs
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/api.log"
+          docker compose -f gateway/docker-compose.yml logs

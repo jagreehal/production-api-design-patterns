@@ -1,0 +1,5 @@
+{
+  "service": "course-catalogue-api",
+  "datastore": "catalogue-postgres",
+  "database": "course_catalogue"
+}

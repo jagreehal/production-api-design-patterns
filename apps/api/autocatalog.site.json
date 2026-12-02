@@ -1,0 +1,89 @@
+{
+  "title": "Building a production API",
+  "description": "An HTTP API built the way you would run it in production, one decision at a time: the version you might write first, the version kept, and why.",
+  "repo": "production-api-design-patterns",
+  "atRoot": true,
+  "brand": "./brand",
+  "apiReferenceLabel": "API reference",
+  "head": [
+    {
+      "tag": "script",
+      "attrs": {
+        "type": "module",
+        "src": "https://cdn.jsdelivr.net/npm/autovisualizer@0.10.0/public/embed/embed.js"
+      }
+    }
+  ],
+  "extend": "./brand/site.mjs",
+  "layouts": {
+    "home": [
+      {
+        "block": "hero",
+        "text": "A small course catalogue API, built as it would run in production. Every chapter shows the design you might write first, the one we kept, and the reason, with the code and the test that proves it.",
+        "actions": [
+          {
+            "label": "Start reading",
+            "href": "/start/introduction"
+          },
+          {
+            "label": "Run it",
+            "href": "/start/run-it"
+          }
+        ]
+      },
+      {
+        "block": "cards",
+        "title": "The parts",
+        "items": [
+          {
+            "title": "1. Shaping the code",
+            "href": "/code/one-core-thin-callers",
+            "text": "One core, thin callers, failures as values, one exhaustive map to HTTP."
+          },
+          {
+            "title": "2. HTTP design",
+            "href": "/http/resources-and-methods",
+            "text": "Resources, paging, status codes, Problem Details, ETags, idempotency, caching."
+          },
+          {
+            "title": "3. The contract",
+            "href": "/contract/generate-the-openapi-document-then-test-it",
+            "text": "A generated, tested OpenAPI document, and what /v1 promises."
+          },
+          {
+            "title": "4. Security",
+            "href": "/security/gateway-and-node",
+            "text": "What the gateway owns, and what the service must still do itself."
+          },
+          {
+            "title": "5. Data and consistency",
+            "href": "/consistency/one-transaction-course-history-event",
+            "text": "One transaction, an outbox, uniqueness the database guarantees."
+          },
+          {
+            "title": "6. Running it in production",
+            "href": "/operations/running-in-production",
+            "text": "The image, probes, shutdown, migrations, traces, alerts and runbooks."
+          },
+          {
+            "title": "7. Using the API",
+            "href": "/consumers/quickstart",
+            "text": "The same API from the client side: paging, safe writes, errors."
+          },
+          {
+            "title": "Problem types",
+            "href": "/problems",
+            "text": "Every error the API sends, what it means and what to do."
+          }
+        ]
+      },
+      {
+        "block": "search"
+      },
+      {
+        "block": "apis",
+        "title": "API reference"
+      }
+    ]
+  }
+}

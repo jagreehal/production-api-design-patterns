@@ -1,0 +1,25 @@
+{
+  "name": "@catalogue/cli",
+  "private": true,
+  "description": "The catalogue CLI: argv mapped onto @catalogue/core",
+  "bin": {
+    "catalogue": "./src/main.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "catalogue": "NODE_ENV=development node src/main.ts"
+  },
+  "dependencies": {
+    "@catalogue/core": "workspace:*",
+    "autotel": "9.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.10",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1",
+    "zod": "4.6.7"
+  }
+}

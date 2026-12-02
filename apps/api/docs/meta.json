@@ -1,0 +1,51 @@
+{
+  "label": "Building a production API",
+  "description": "How to build an HTTP API you can run in production, one decision at a time, using a course catalogue as the worked example.",
+  "owner": "platform",
+  "sidebar": [
+    {
+      "directory": "start",
+      "label": "Start here"
+    },
+    {
+      "directory": "code",
+      "label": "1. Shaping the code"
+    },
+    {
+      "directory": "http",
+      "label": "2. HTTP design"
+    },
+    {
+      "directory": "contract",
+      "label": "3. The contract"
+    },
+    {
+      "directory": "security",
+      "label": "4. Security"
+    },
+    {
+      "directory": "consistency",
+      "label": "5. Data and consistency"
+    },
+    {
+      "directory": "operations",
+      "label": "6. Running it in production"
+    },
+    {
+      "directory": "consumers",
+      "label": "7. Using the API"
+    },
+    {
+      "directory": "problems",
+      "label": "Problem types"
+    },
+    {
+      "directory": "case-study",
+      "label": "Case study: the course catalogue"
+    },
+    {
+      "directory": "appendix",
+      "label": "Appendix: The Design of Web APIs"
+    }
+  ]
+}

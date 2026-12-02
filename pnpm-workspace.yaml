@@ -1,0 +1,33 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  # Postinstall is a version notice.
+  protobufjs: false
+  # The binary comes from its platform package (@esbuild/<os>-<arch>); the postinstall only checks it.
+  esbuild: false
+
+# Supply chain: refuse versions published less than a day ago (most hijacked releases are pulled within hours).
+minimumReleaseAge: 1440
+# Same-day releases allowed only for packages we maintain and review ourselves.
+minimumReleaseAgeExclude:
+  - awaitly
+  - awaitly-analyze
+  - awaitly-visualizer
+  - auto-anti-slop
+  - autotel
+  - autotel-adapters
+  - autotel-agents
+  - autotel-backends
+  - autotel-cli
+  - autotel-devtools
+  - autotel-edge
+  - autotel-map-express-zod-api
+  - autotel-mcp
+  - autotel-message-contract
+  - autotel-drizzle
+  - autotel-tanstack
+  - eslint-plugin-awaitly
+  - node-env-resolver
+  - node-env-resolver-aws

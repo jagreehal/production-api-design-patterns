@@ -1,0 +1,1944 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Course Catalogue API",
+    "version": "1.0.0",
+    "description": "The course catalogue API: courses, with every rule checked before anything is written.\n\n**Authentication.** Send a bearer token as `Authorization: Bearer <token>`. A token for an API key that covers several institutions names no institution: send the institution id in a `institutionid` header with each request. Without a valid token every operation answers 401.\n\n**Errors.** Every error is RFC 9457 Problem Details (`application/problem+json`): `type`, `title`, `status` and `detail`, plus a machine-readable `code`, a `requestId` to quote to support, and for some codes `details` (`issues` for 400 VALIDATION_FAILED, `violations` for 422 COURSE_REJECTED). Another institution's course answers 404, like a missing one.\n\n**Lists.** GET /v1/courses answers a page at a time. A list is complete only once `next` is null: send it back as `cursor` for the next page.\n\n**Concurrency.** Reads and saves return an `ETag` header. PUT and PATCH require it back as `If-Match`; if the course changed since, they answer 412 COURSE_CHANGED and write nothing.\n\n**Retries.** Send `Idempotency-Key` on POST so a retried create returns the first course instead of a duplicate. A 429 comes from the gateway: wait the `Retry-After` seconds.\n\n**Compatibility.** Within /v1, changes only add: new operations, new optional inputs, new response fields, new error and warning codes. Ignore fields and codes you do not know, and handle an unknown error code by its status. A removal or a rename goes to /v2; anything due to go is first marked deprecated and answered with Deprecation and Sunset headers."
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "description": "Identifies the problem: the code, as a URI. Stable, like code; a generic client can branch on it."
+          },
+          "title": {
+            "type": "string",
+            "description": "The status's reason phrase. Same for every occurrence of a type."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The HTTP status, repeated for clients that lose it."
+          },
+          "detail": {
+            "type": "string",
+            "description": "For people: this occurrence. It may change; do not parse it."
+          },
+          "code": {
+            "type": "string",
+            "description": "Machine-readable and stable: branch on it, not on detail. BAD_REQUEST (a body that is not valid JSON), VALIDATION_FAILED, UNAUTHORIZED, PAYMENT_REQUIRED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, INSTITUTION_NOT_FOUND, INSTITUTION_MISMATCH, COURSE_CHANGED, PRECONDITION_REQUIRED, COURSE_REJECTED, IDEMPOTENCY_KEY_IN_USE, IDEMPOTENCY_KEY_REUSED, PAYLOAD_TOO_LARGE, UNSUPPORTED_MEDIA_TYPE, INTERNAL_ERROR, NOT_READY. New codes may be added; treat an unknown one by its status."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Quote it to support; it is in our logs and traces"
+          },
+          "details": {
+            "description": "issues on VALIDATION_FAILED, violations on COURSE_REJECTED; absent otherwise",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationDetails"
+              },
+              {
+                "$ref": "#/components/schemas/RejectionDetails"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "ValidationDetails": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The field, dotted: `assessments.0.weight`"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "issues"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "issues": [
+              {
+                "path": "assessments.0.weight",
+                "message": "Too small: expected number to be >=0"
+              }
+            ]
+          }
+        ]
+      },
+      "RejectionDetails": {
+        "type": "object",
+        "properties": {
+          "violations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "description": "The rule: DUPLICATE_CODE, CODE_MATCHES_PREVIOUS_CODE, DUPLICATE_PREVIOUS_CODE, PREVIOUS_CODE_MATCHES_CODE, DUPLICATE_EXTERNAL_CODE, EXTERNAL_CODE_NOT_ALLOWED, DUPLICATE_ASSESSMENT, INVALID_ASSESSMENT, INVALID_PREREQUISITE, DUPLICATE_PREREQUISITE, WEIGHTS_MUST_TOTAL_100. New rules may add codes."
+                },
+                "message": {
+                  "type": "string"
+                },
+                "courseId": {
+                  "description": "On a clash: the course that already holds the identifier.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "violations"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "violations": [
+              {
+                "code": "DUPLICATE_CODE",
+                "message": "The code 'CS101' matches the code on course: 0193a1f2-7c4e-7b8a-9f3d-2c6e8a1b4d5f",
+                "courseId": "0193a1f2-7c4e-7b8a-9f3d-2c6e8a1b4d5f"
+              }
+            ]
+          }
+        ]
+      },
+      "Ready": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "SearchInstitutionId": {
+        "description": "The institution whose catalogue to list. Defaults to the token's institution; required for a token that covers several. The caller needs rights on it.",
+        "examples": [
+          "0193a1f0-2b3c-7d4e-8f5a-6b7c8d9e0f1a"
+        ],
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "Identifier": {
+        "description": "Only courses with this code or previous code (case and separators ignored: cs-101 finds CS101), or this external code, matched exactly.",
+        "examples": [
+          "CS101"
+        ],
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "Valid": {
+        "description": "Only complete courses (true), or only incomplete ones (false): the drafts list.",
+        "type": "string",
+        "enum": [
+          "true",
+          "false"
+        ]
+      },
+      "Limit": {
+        "description": "Courses per page, 1-100. Default 25.",
+        "examples": [
+          25
+        ],
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "Cursor": {
+        "description": "The previous page's next. Opaque: send it back as it came.",
+        "type": "string",
+        "maxLength": 512
+      },
+      "FindCoursesResponse": {
+        "type": "object",
+        "properties": {
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Course"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "courses",
+          "next"
+        ],
+        "additionalProperties": false
+      },
+      "Course": {
+        "type": "object",
+        "properties": {
+          "institutionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The institution (school, university or training provider) that owns the course. Fixed once the course exists: a save naming another institution answers 409 INSTITUTION_MISMATCH."
+          },
+          "title": {
+            "description": "Missing makes the course incomplete (valid: false).",
+            "examples": [
+              "Introduction to Algorithms"
+            ],
+            "type": "string"
+          },
+          "department": {
+            "description": "The department that teaches the course, as it reads on transcripts.",
+            "examples": [
+              "Computer Science"
+            ],
+            "type": "string"
+          },
+          "level": {
+            "description": "The course's level. Known values: Undergraduate, Postgraduate, A-level, Foundation; institutions may use others, so do not reject an unknown one.",
+            "examples": [
+              "Undergraduate",
+              "Postgraduate"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "description": "The institution's course code. Stored upper case with separators removed (cs-101 becomes CS101). Unique per institution across codes and previousCodes. Missing makes the course incomplete unless useExternalCode is true. Set to null when the course uses an external code.",
+            "examples": [
+              "CS101"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credits": {
+            "description": "Credit value, a whole number. Courses written by the legacy app may hold a negative value; saving one back is refused.",
+            "examples": [
+              15
+            ],
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "previousCodes": {
+            "default": [],
+            "description": "Codes the course had before a renumbering, so old transcripts still find it. Normalised like code; duplicates are dropped on save. Each must be unique per institution across codes and previousCodes.",
+            "examples": [
+              [
+                "CS100",
+                "COMP1001"
+              ]
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "programmes": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The programmes (degrees, diplomas) this course counts towards."
+          },
+          "assessments": {
+            "default": [],
+            "description": "How the course is marked. Weights must total 100. A course with none is incomplete, except at a training provider.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "description": "The row id. Send it back unchanged to keep the row (and its history); omit it for a new row.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "description": "What is assessed: Exam, Coursework, Project. Once per course, ignoring case.",
+                  "type": "string"
+                },
+                "weight": {
+                  "description": "Percentage of the final mark. Courses written by the legacy app may hold a value outside 0-100.",
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "prerequisites": {
+            "default": [],
+            "description": "Courses a student must pass first. Fields beyond courseId are kept as sent; field names must not start with $, contain a dot, or be __proto__, at any depth.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "courseId": {
+                  "description": "The course a student must pass first. Another course, once per list.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "useExternalCode": {
+            "default": false,
+            "type": "boolean",
+            "description": "Identify the course by externalCode instead of a course code. Only for institutions with the external code feature (otherwise 422 EXTERNAL_CODE_NOT_ALLOWED). True clears code; false clears externalCode."
+          },
+          "externalCode": {
+            "description": "The course's code in an external catalogue (an exam board's, a national register's), used when useExternalCode is true. Unique per institution.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The course id. Use it in /v1/courses/{id}."
+          },
+          "totalWeight": {
+            "type": "number",
+            "description": "Worked out on save: the sum of the assessment weights, to 2 places."
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false when the course is incomplete (the admin app's Drafts filter). Incomplete courses cannot be timetabled."
+          },
+          "validationErrors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why the course is incomplete, in the legacy app's wording. Use warnings in a save's response instead: it carries a code to branch on.",
+            "deprecated": true
+          },
+          "createdAt": {
+            "description": "When the course was created. Absent on some courses the legacy app wrote.",
+            "examples": [
+              "2026-06-01T09:30:00.000Z"
+            ],
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "description": "When the course was last saved, by /v1 or by the legacy app. For ordering; use the ETag for If-Match.",
+            "examples": [
+              "2026-06-01T09:30:04.512Z"
+            ],
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "createdBy": {
+            "description": "The user who created the course.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "lastModifiedBy": {
+            "description": "The user who last saved the course.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "institutionId",
+          "previousCodes",
+          "programmes",
+          "assessments",
+          "prerequisites",
+          "useExternalCode",
+          "id",
+          "totalWeight",
+          "valid",
+          "validationErrors"
+        ],
+        "additionalProperties": false,
+        "description": "A course as stored. Its ETag (returned in the ETag header) is what If-Match takes on PUT and PATCH."
+      },
+      "IdempotencyKey": {
+        "description": "A fresh key (a UUID) per course you create. A retry with the same key and body returns the first result instead of creating a duplicate; the same key with a different body answers 422 IDEMPOTENCY_KEY_REUSED. Keys last 24 hours.",
+        "examples": [
+          "0b9d6f0e-6c1e-4f0a-9a57-2f1d3c4b5a69"
+        ],
+        "type": "string",
+        "pattern": "^[\\w.:-]{1,128}$"
+      },
+      "CourseResponse": {
+        "type": "object",
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/Course"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "description": "Soft rules the course breaks. The course was saved, with valid: false; branch on code, not on message."
+          }
+        },
+        "required": [
+          "course",
+          "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "Warning": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The soft rule: EXTERNAL_CODE_REQUIRED, CODE_REQUIRED, TITLE_REQUIRED, ASSESSMENT_REQUIRED. New rules may add codes; OTHER is a message stored by an older legacy version."
+          },
+          "message": {
+            "type": "string",
+            "description": "The legacy wording, as stored in course.validationErrors."
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "CourseInput": {
+        "type": "object",
+        "properties": {
+          "institutionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The institution (school, university or training provider) that owns the course. Fixed once the course exists: a save naming another institution answers 409 INSTITUTION_MISMATCH."
+          },
+          "title": {
+            "description": "Missing makes the course incomplete (valid: false).",
+            "examples": [
+              "Introduction to Algorithms"
+            ],
+            "type": "string",
+            "maxLength": 500
+          },
+          "department": {
+            "description": "The department that teaches the course, as it reads on transcripts.",
+            "examples": [
+              "Computer Science"
+            ],
+            "type": "string",
+            "maxLength": 500
+          },
+          "level": {
+            "description": "The course's level. Known values: Undergraduate, Postgraduate, A-level, Foundation; institutions may use others, so do not reject an unknown one.",
+            "examples": [
+              "Undergraduate",
+              "Postgraduate"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "description": "The institution's course code. Stored upper case with separators removed (cs-101 becomes CS101). Unique per institution across codes and previousCodes. Missing makes the course incomplete unless useExternalCode is true. Set to null when the course uses an external code.",
+            "examples": [
+              "CS101"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credits": {
+            "description": "Credit value, rounded to a whole number on save. A new course sent without credits takes the institution's default.",
+            "examples": [
+              15
+            ],
+            "type": "number",
+            "minimum": 0
+          },
+          "previousCodes": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Codes the course had before a renumbering, so old transcripts still find it. Normalised like code; duplicates are dropped on save. Each must be unique per institution across codes and previousCodes.",
+            "examples": [
+              [
+                "CS100",
+                "COMP1001"
+              ]
+            ]
+          },
+          "programmes": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The programmes (degrees, diplomas) this course counts towards."
+          },
+          "assessments": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "description": "The row id. Send it back unchanged to keep the row (and its history); omit it for a new row.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "description": "What is assessed: Exam, Coursework, Project. Once per course, ignoring case.",
+                  "type": "string"
+                },
+                "weight": {
+                  "description": "The assessment's share of the final mark, as a percentage. A course's weights must total 100 (422 WEIGHTS_MUST_TOTAL_100). Zero is allowed, for a formative assessment.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            },
+            "description": "How the course is marked. Weights must total 100. A course with none is incomplete, except at a training provider."
+          },
+          "prerequisites": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "courseId": {
+                  "description": "The course a student must pass first. Another course, once per list.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "description": "Courses a student must pass first. Fields beyond courseId are kept as sent; field names must not start with $, contain a dot, or be __proto__, at any depth."
+          },
+          "useExternalCode": {
+            "default": false,
+            "type": "boolean",
+            "description": "Identify the course by externalCode instead of a course code. Only for institutions with the external code feature (otherwise 422 EXTERNAL_CODE_NOT_ALLOWED). True clears code; false clears externalCode."
+          },
+          "externalCode": {
+            "description": "The course's code in an external catalogue (an exam board's, a national register's), used when useExternalCode is true. Unique per institution.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "institutionId"
+        ]
+      },
+      "CourseId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+        "description": "The course id, as returned in course.id.",
+        "examples": [
+          "0193a1f2-7c4e-7b8a-9f3d-2c6e8a1b4d5f"
+        ]
+      },
+      "GetCourseResponse": {
+        "type": "object",
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/Course"
+          }
+        },
+        "required": [
+          "course"
+        ],
+        "additionalProperties": false
+      },
+      "IfMatch": {
+        "description": "The ETag header from your last GET or save of this course. Required: without it the save answers 428 PRECONDITION_REQUIRED. If the course was saved since (by anyone, through /v1 or the legacy API), the request answers 412 COURSE_CHANGED and nothing is written: GET it again, reapply your change, and retry.",
+        "type": "string",
+        "pattern": "^(W\\/)?\"\\d+\"$"
+      },
+      "CourseChanges": {
+        "type": "object",
+        "properties": {
+          "institutionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The institution (school, university or training provider) that owns the course. Fixed once the course exists: a save naming another institution answers 409 INSTITUTION_MISMATCH."
+          },
+          "title": {
+            "description": "Missing makes the course incomplete (valid: false).",
+            "examples": [
+              "Introduction to Algorithms"
+            ],
+            "type": "string",
+            "maxLength": 500
+          },
+          "department": {
+            "description": "The department that teaches the course, as it reads on transcripts.",
+            "examples": [
+              "Computer Science"
+            ],
+            "type": "string",
+            "maxLength": 500
+          },
+          "level": {
+            "description": "The course's level. Known values: Undergraduate, Postgraduate, A-level, Foundation; institutions may use others, so do not reject an unknown one.",
+            "examples": [
+              "Undergraduate",
+              "Postgraduate"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "description": "The institution's course code. Stored upper case with separators removed (cs-101 becomes CS101). Unique per institution across codes and previousCodes. Missing makes the course incomplete unless useExternalCode is true. Set to null when the course uses an external code.",
+            "examples": [
+              "CS101"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "credits": {
+            "description": "Credit value, rounded to a whole number on save. A new course sent without credits takes the institution's default.",
+            "examples": [
+              15
+            ],
+            "type": "number",
+            "minimum": 0
+          },
+          "previousCodes": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Codes the course had before a renumbering, so old transcripts still find it. Normalised like code; duplicates are dropped on save. Each must be unique per institution across codes and previousCodes.",
+            "examples": [
+              [
+                "CS100",
+                "COMP1001"
+              ]
+            ]
+          },
+          "programmes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The programmes (degrees, diplomas) this course counts towards."
+          },
+          "assessments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "description": "The row id. Send it back unchanged to keep the row (and its history); omit it for a new row.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "description": "What is assessed: Exam, Coursework, Project. Once per course, ignoring case.",
+                  "type": "string"
+                },
+                "weight": {
+                  "description": "The assessment's share of the final mark, as a percentage. A course's weights must total 100 (422 WEIGHTS_MUST_TOTAL_100). Zero is allowed, for a formative assessment.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            },
+            "description": "How the course is marked. Weights must total 100. A course with none is incomplete, except at a training provider."
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "courseId": {
+                  "description": "The course a student must pass first. Another course, once per list.",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "description": "Courses a student must pass first. Fields beyond courseId are kept as sent; field names must not start with $, contain a dot, or be __proto__, at any depth."
+          },
+          "useExternalCode": {
+            "type": "boolean",
+            "description": "Identify the course by externalCode instead of a course code. Only for institutions with the external code feature (otherwise 422 EXTERNAL_CODE_NOT_ALLOWED). True clears code; false clears externalCode."
+          },
+          "externalCode": {
+            "description": "The course's code in an external catalogue (an exam board's, a national register's), used when useExternalCode is true. Unique per institution.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": []
+      }
+    },
+    "responses": {},
+    "parameters": {
+      "InstitutionId": {
+        "name": "institutionid",
+        "in": "header",
+        "required": false,
+        "description": "For an API key that covers several institutions: the institution this request acts for. Other tokens name their institution and need no header.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "IfNoneMatch": {
+        "name": "if-none-match",
+        "in": "header",
+        "required": false,
+        "description": "The ETag of the copy you hold. If the course has not been saved since, the answer is 304 with no body.",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "\"1717200000000\""
+          ]
+        }
+      }
+    },
+    "examples": {},
+    "requestBodies": {},
+    "headers": {
+      "ETag": {
+        "description": "The course's version. Send it back as If-Match on your next PUT or PATCH.",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "\"1717200000000\""
+          ]
+        }
+      },
+      "Location": {
+        "description": "The created course: /v1/courses/{id}",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "/v1/courses/0193a1f2-7c4e-7b8a-9f3d-2c6e8a1b4d5f"
+          ]
+        }
+      },
+      "RetryAfter": {
+        "description": "Seconds to wait before retrying.",
+        "schema": {
+          "type": "integer",
+          "examples": [
+            30
+          ]
+        }
+      },
+      "WWWAuthenticate": {
+        "description": "The scheme to authenticate with (RFC 9110).",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "Bearer realm=\"course-catalogue-api\""
+          ]
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "links": {},
+    "callbacks": {}
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Liveness: the process is up",
+        "description": "Answers 200 while the process can serve a request. It checks nothing else, so a database outage does not restart every pod. For the Kubernetes liveness probe; the gateway never routes it.",
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "The process is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: quote the requestId to support",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "getReady",
+        "summary": "Readiness: the database is connected",
+        "description": "Answers 200 when the database answers a query and the server is not draining; 503 otherwise, so Kubernetes stops sending traffic. For the readiness probe; the gateway never routes it.",
+        "tags": [
+          "Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Ready for traffic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "NOT_READY: not ready for traffic",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/courses": {
+      "get": {
+        "operationId": "findCourses",
+        "parameters": [
+          {
+            "name": "institutionId",
+            "in": "query",
+            "required": false,
+            "description": "GET /v1/courses Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/SearchInstitutionId"
+            }
+          },
+          {
+            "name": "identifier",
+            "in": "query",
+            "required": false,
+            "description": "GET /v1/courses Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/Identifier"
+            }
+          },
+          {
+            "name": "valid",
+            "in": "query",
+            "required": false,
+            "description": "GET /v1/courses Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/Valid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "GET /v1/courses Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "GET /v1/courses Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/Cursor"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/InstitutionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matching courses; an empty list when none match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindCoursesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the query does not match the schema, the cursor is not one this API issued, or a token for several institutions sent no institutionId",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: no token, or one that is not valid. WWW-Authenticate names the scheme.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWWAuthenticate"
+              }
+            }
+          },
+          "402": {
+            "description": "PAYMENT_REQUIRED: the caller's institution is locked for non-payment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the caller has no rights on this institution's catalogue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: the gateway's rate limit, before the request reaches this service. Wait Retry-After seconds. The body is the gateway's, not Error.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "API rate limit exceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: quote the requestId to support",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Find courses by identifier",
+        "description": "An institution's courses, oldest first, a page at a time: follow next until it is null. Filter by identifier (code, previous code or external code) to get a course's id when you hold one of its identifiers, or by valid=false for the drafts list. No match is an empty list, not 404. A caller with no rights on the institution answers 403.",
+        "tags": [
+          "Courses"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createCourse",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "description": "POST /v1/courses Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/InstitutionId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created: the course, and the soft rules it breaks as warnings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponse"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Location": {
+                "$ref": "#/components/headers/Location"
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the request does not match the schema, details.issues lists each problem; or BAD_REQUEST: the body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: no token, or one that is not valid. WWW-Authenticate names the scheme.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWWAuthenticate"
+              }
+            }
+          },
+          "402": {
+            "description": "PAYMENT_REQUIRED: the caller's institution is locked for non-payment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the caller has no Edit rights on the institutionId sent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not sent by create; documented because saves share one status table",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_IN_USE: a request with this key is still running",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Not sent by create; documented because saves share one status table",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: the body is over 1 MB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: send the body as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "COURSE_REJECTED: hard rules broken, each in details.violations, nothing saved; INSTITUTION_NOT_FOUND; or IDEMPOTENCY_KEY_REUSED: the key was used with another body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: the gateway's rate limit, before the request reaches this service. Wait Retry-After seconds. The body is the gateway's, not Error.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "API rate limit exceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: quote the requestId to support",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a course",
+        "description": "Creates a course for the institution named in institutionId. The caller needs Edit rights on that institution's catalogue (or to be its admin); otherwise 403. A new course sent without credits takes the institution's default. Send an Idempotency-Key so a retried request cannot create a second course. The response carries the course's new ETag header; send it as If-Match on your next PUT or PATCH. Every rule is checked before anything is written: a hard rule answers 422 COURSE_REJECTED with each violation in details.violations, and nothing is saved. A soft rule (no course code, no title, no assessments outside a training provider) saves the course with valid: false and lists the rule in warnings. The course, its history entry and a course.saved event are written in one transaction.",
+        "tags": [
+          "Courses"
+        ],
+        "requestBody": {
+          "description": "Course input",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseInput"
+              },
+              "examples": {
+                "example1": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Undergraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                },
+                "example2": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Postgraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/courses/{id}": {
+      "get": {
+        "operationId": "getCourse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "GET /v1/courses/:id Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/CourseId"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/InstitutionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The course",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCourseResponse"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: your copy is current. No body.",
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the request does not match the schema, details.issues lists each problem; or BAD_REQUEST: the body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: no token, or one that is not valid. WWW-Authenticate names the scheme.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWWAuthenticate"
+              }
+            }
+          },
+          "402": {
+            "description": "PAYMENT_REQUIRED: the caller's institution is locked for non-payment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such course, or one the caller has no rights to (they answer alike)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: the gateway's rate limit, before the request reaches this service. Wait Retry-After seconds. The body is the gateway's, not Error.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "API rate limit exceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: quote the requestId to support",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a course",
+        "description": "Returns the course and its ETag header; send the ETag as If-Match when you save it. A course of another institution, or one the caller has no catalogue rights to read, answers 404 like a missing one, so ids cannot be probed.",
+        "tags": [
+          "Courses"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "replaceCourse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "PUT /v1/courses/:id Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/CourseId"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "description": "PUT /v1/courses/:id Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/IfMatch"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/InstitutionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved: the course, and the soft rules it breaks as warnings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponse"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the request does not match the schema, details.issues lists each problem; or BAD_REQUEST: the body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: no token, or one that is not valid. WWW-Authenticate names the scheme.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWWAuthenticate"
+              }
+            }
+          },
+          "402": {
+            "description": "PAYMENT_REQUIRED: the caller's institution is locked for non-payment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the caller can see this institution's catalogue but may not edit it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such course, or one the caller has no rights to (they answer alike)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INSTITUTION_MISMATCH: the body moves the course to another institution; or IDEMPOTENCY_KEY_IN_USE: a request with this key is still running",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "COURSE_CHANGED: the course was saved since your If-Match (or If-Match was a weak ETag, which never matches); nothing was written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: the body is over 1 MB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: send the body as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "COURSE_REJECTED: hard rules broken, each in details.violations, nothing saved; INSTITUTION_NOT_FOUND; or IDEMPOTENCY_KEY_REUSED: the key was used with another body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "PRECONDITION_REQUIRED: no If-Match; send the ETag from your last read of this course",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: the gateway's rate limit, before the request reaches this service. Wait Retry-After seconds. The body is the gateway's, not Error.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "API rate limit exceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: quote the requestId to support",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace a course",
+        "description": "Replaces the whole course with the body. Every field the body leaves out is cleared: lists become empty and optional values are removed, so send the course as GET returned it, with your changes. To change only some fields, use PATCH. Fields /v1 does not expose (enrolledCount, roomBookings) are kept. If-Match is required. The response carries the course's new ETag header; send it as If-Match on your next PUT or PATCH. Every rule is checked before anything is written: a hard rule answers 422 COURSE_REJECTED with each violation in details.violations, and nothing is saved. A soft rule (no course code, no title, no assessments outside a training provider) saves the course with valid: false and lists the rule in warnings. The course, its history entry and a course.saved event are written in one transaction.",
+        "tags": [
+          "Courses"
+        ],
+        "requestBody": {
+          "description": "Course input",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseInput"
+              },
+              "examples": {
+                "example1": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Undergraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                },
+                "example2": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Postgraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateCourse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "PATCH /v1/courses/:id Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/CourseId"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "description": "PATCH /v1/courses/:id Parameter",
+            "schema": {
+              "$ref": "#/components/schemas/IfMatch"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/InstitutionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved: the course, and the soft rules it breaks as warnings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponse"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the request does not match the schema, details.issues lists each problem; or BAD_REQUEST: the body is not valid JSON",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: no token, or one that is not valid. WWW-Authenticate names the scheme.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWWAuthenticate"
+              }
+            }
+          },
+          "402": {
+            "description": "PAYMENT_REQUIRED: the caller's institution is locked for non-payment",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: the caller can see this institution's catalogue but may not edit it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: no such course, or one the caller has no rights to (they answer alike)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INSTITUTION_MISMATCH: the body moves the course to another institution; or IDEMPOTENCY_KEY_IN_USE: a request with this key is still running",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "COURSE_CHANGED: the course was saved since your If-Match (or If-Match was a weak ETag, which never matches); nothing was written",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE: the body is over 1 MB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: send the body as application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "COURSE_REJECTED: hard rules broken, each in details.violations, nothing saved; INSTITUTION_NOT_FOUND; or IDEMPOTENCY_KEY_REUSED: the key was used with another body",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "PRECONDITION_REQUIRED: no If-Match; send the ETag from your last read of this course",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests: the gateway's rate limit, before the request reaches this service. Wait Retry-After seconds. The body is the gateway's, not Error.",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/RetryAfter"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "examples": [
+                        "API rate limit exceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR: quote the requestId to support",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update some fields of a course",
+        "description": "Changes the fields the body names and keeps every other stored value, lists included. A list that is sent replaces the stored list whole (send all the previousCodes you want, not just a new one). null clears a nullable field. This is how the legacy API's PUT behaves. If-Match is required. The response carries the course's new ETag header; send it as If-Match on your next PUT or PATCH. Every rule is checked before anything is written: a hard rule answers 422 COURSE_REJECTED with each violation in details.violations, and nothing is saved. A soft rule (no course code, no title, no assessments outside a training provider) saves the course with valid: false and lists the rule in warnings. The course, its history entry and a course.saved event are written in one transaction.",
+        "tags": [
+          "Courses"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseChanges"
+              },
+              "examples": {
+                "example1": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Undergraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                },
+                "example2": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Postgraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                }
+              }
+            },
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseChanges"
+              },
+              "examples": {
+                "example1": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Undergraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                },
+                "example2": {
+                  "dataValue": {
+                    "title": "Introduction to Algorithms",
+                    "department": "Computer Science",
+                    "level": "Postgraduate",
+                    "code": "CS101",
+                    "credits": 15,
+                    "previousCodes": [
+                      "CS100",
+                      "COMP1001"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "description": "Course changes"
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Courses",
+      "description": "Courses in an institution's catalogue: create, read, replace (PUT) and update (PATCH). Every save checks the course rules first and writes the course, its history and a course.saved event together."
+    },
+    {
+      "name": "Health",
+      "description": "Liveness and readiness probes."
+    }
+  ],
+  "servers": [
+    {
+      "url": "https://api.course-catalogue.example",
+      "description": "Production (an example host)"
+    },
+    {
+      "url": "http://localhost:3001",
+      "description": "Local: pnpm dev"
+    }
+  ]
+}

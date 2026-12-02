@@ -1,0 +1,143 @@
+/*
+ * The docs site's theme: cool neutrals with a hint of teal, and the teal as the one accent. The
+ * navigation is light so long guides read easily. autocatalog maps these onto the site,
+ * Starlight and the API reference.
+ */
+
+/*
+ * Public Sans for reading, Source Serif 4 for headings, so the site reads as a book. Both SIL Open
+ * Font License, from @fontsource-variable.
+ */
+@font-face {
+  font-family: 'Public Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./fonts/public-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Public Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./fonts/public-sans-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Source Serif 4 Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('./fonts/source-serif-4-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Source Serif 4 Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('./fonts/source-serif-4-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+:root {
+  --font-sans: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', ui-serif, Georgia, serif;
+  --radius: 0.75rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0.01 175);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0.01 175);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0.01 175);
+  --primary: oklch(0.479 0.202 175);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0.005 175);
+  --secondary-foreground: oklch(0.205 0.012 175);
+  --muted: oklch(0.965 0.006 175);
+  --muted-foreground: oklch(0.5 0.014 175);
+  --accent: oklch(0.955 0.022 175);
+  --accent-foreground: oklch(0.3 0.1 175);
+  --destructive: oklch(0.52 0.24 27.325);
+  --border: oklch(0.885 0.006 175);
+  --input: oklch(0.885 0.006 175);
+  --ring: oklch(0.479 0.202 175);
+  --sidebar: oklch(0.99 0.002 175);
+  --sidebar-foreground: oklch(0.3 0.012 175);
+  --sidebar-primary: oklch(0.479 0.202 175);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.955 0.022 175);
+  --sidebar-accent-foreground: oklch(0.3 0.1 175);
+  --sidebar-border: oklch(0.915 0.006 175);
+  --sidebar-ring: oklch(0.479 0.202 175);
+  --chart-1: oklch(0.479 0.202 175);
+  --chart-2: oklch(0.63 0.13 215);
+  --chart-3: oklch(0.6 0.118 184.704);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.646 0.222 41.116);
+}
+
+/* autocatalog keeps .dark in step with the theme switch. */
+.dark {
+  --radius: 0.625rem;
+  --background: oklch(0.145 0.008 175);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.17 0.008 175);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.17 0.008 175);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.7 0.16 175);
+  --primary-foreground: oklch(0.15 0.03 175);
+  --secondary: oklch(0.205 0.012 175);
+  --secondary-foreground: oklch(0.97 0.006 175);
+  --muted: oklch(0.205 0.01 175);
+  --muted-foreground: oklch(0.68 0.014 175);
+  --accent: oklch(0.27 0.055 175);
+  --accent-foreground: oklch(0.95 0.04 175);
+  --destructive: oklch(0.6 0.22 27.325);
+  --border: oklch(0.28 0.012 175);
+  --input: oklch(0.32 0.012 175);
+  --ring: oklch(0.7 0.16 175);
+  --sidebar: oklch(0.16 0.008 175);
+  --sidebar-foreground: oklch(0.88 0.01 175);
+  --sidebar-primary: oklch(0.7 0.16 175);
+  --sidebar-primary-foreground: oklch(0.15 0.03 175);
+  --sidebar-accent: oklch(0.27 0.055 175);
+  --sidebar-accent-foreground: oklch(0.95 0.04 175);
+  --sidebar-border: oklch(0.28 0.012 175);
+  --sidebar-ring: oklch(0.7 0.16 175);
+}
+
+/* The header's sections as tabs, the current one underlined in the accent colour. */
+.ac-top-nav--header a {
+  padding: 0.5rem 0.25rem;
+  margin-inline: 0.5rem;
+  border-radius: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ac-top-nav--header a:hover {
+  background: none;
+  color: var(--foreground);
+}
+
+.ac-top-nav--header a[aria-current='page'] {
+  background: none;
+  color: var(--foreground);
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+/* Page and section titles in the serif; navigation and UI stay in the sans. */
+main h1,
+main h2,
+main h3 {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}

@@ -1,0 +1,70 @@
+{
+  "name": "@catalogue/api",
+  "private": true,
+  "description": "The HTTP API: Express 5 mapping requests onto @catalogue/core",
+  "type": "module",
+  "scripts": {
+    "start": "node --import ./src/instrumentation.ts src/server.ts",
+    "dev": "NODE_ENV=development pnpm start",
+    "dev:memory": "NODE_ENV=development node --import ./src/instrumentation.ts src/dev-memory.ts",
+    "dev-token": "node src/token-cli.ts",
+    "migrate": "node src/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "env:describe": "ner describe --schema src/env.schema.ts",
+    "env:check": "ner check --schema src/env.schema.ts",
+    "env:example": "ner describe --schema src/env.schema.ts --format dotenv > .env.example",
+    "contracts": "node src/http/write-contract.ts",
+    "resources": "autocatalog resources scan . --quiet",
+    "docs:check": "autocatalog docs check .",
+    "docs:dev": "autocatalog site . --dev",
+    "docs:build": "autocatalog site . --out dist",
+    "load": "k6 run k6/courses.js",
+    "map": "autotel map"
+  },
+  "dependencies": {
+    "@catalogue/core": "workspace:*",
+    "@godaddy/terminus": "4.12.1",
+    "@opentelemetry/instrumentation-http": "0.301.2",
+    "@opentelemetry/instrumentation-winston": "0.70.0",
+    "@opentelemetry/winston-transport": "0.35.0",
+    "autotel": "9.8.2",
+    "express": "5.3.0",
+    "express-zod-api": "30.1.0",
+    "helmet": "8.3.0",
+    "http-errors": "2.0.1",
+    "node-env-resolver": "7.0.0",
+    "winston": "3.19.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/http-errors": "2.0.5",
+    "@types/node": "26.6.10",
+    "autocatalog": "0.2.0",
+    "autocatalog-core": "0.13.0",
+    "autotel-cli": "1.2.0",
+    "autotel-map-express-zod-api": "0.1.0",
+    "awaitly-analyze": "0.36.0",
+    "drizzle-orm": "0.45.4",
+    "jose": "6.2.18",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  },
+  "autotel": {
+    "map": {
+      "adapter": "autotel-map-express-zod-api",
+      "options": {
+        "routing": {
+          "file": "src/http/routing.ts",
+          "export": "createRouting"
+        },
+        "ambient": true,
+        "ignore": [
+          "/health",
+          "/ready"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "name": "@catalogue/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The domains (courses today) behind one core: every rule, one transaction. Called the same way by the API, the CLI and the web app.",
+  "files": [
+    "dist",
+    "drizzle"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./telemetry": "./dist/telemetry.mjs",
+    "./seed": "./dist/seed/index.mjs",
+    "./testing": "./dist/testing.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed": "node src/seed/cli.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "3.1177.0",
+    "@aws-sdk/client-ssm": "3.1177.0",
+    "@electric-sql/pglite": "0.6.1",
+    "@faker-js/faker": "10.6.0",
+    "autotel": "9.8.2",
+    "autotel-backends": "3.0.13",
+    "autotel-drizzle": "1.0.13",
+    "awaitly": "7.3.0",
+    "drizzle-orm": "0.45.4",
+    "fast-json-patch": "3.1.2",
+    "jose": "6.2.18",
+    "node-env-resolver": "7.0.0",
+    "node-env-resolver-aws": "15.0.0",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.10",
+    "@types/pg": "8.23.1",
+    "autotel-message-contract": "20.0.31",
+    "drizzle-kit": "0.31.11",
+    "tsdown": "0.23.7",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1",
+    "vitest-mock-extended": "6.0.1"
+  },
+  "peerDependencies": {
+    "vitest": "5.1.1"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  }
+}

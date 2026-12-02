@@ -1,0 +1,135 @@
+{
+  "id": "saveCourse",
+  "initial": "findReplay",
+  "states": {
+    "findReplay": {
+      "id": "findReplay",
+      "meta": {
+        "callee": "findReplay",
+        "errors": [
+          "IdempotencyKeyReused",
+          "CourseNotFound",
+          "DbError"
+        ],
+        "location": {
+          "filePath": "packages/core/src/courses/save-course.ts",
+          "line": 359,
+          "column": 27
+        }
+      },
+      "invoke": {
+        "id": "findReplay",
+        "src": "findReplay",
+        "onDone": {
+          "target": "#loadContext"
+        },
+        "onError": {
+          "target": "#failed"
+        }
+      }
+    },
+    "loadContext": {
+      "id": "loadContext",
+      "meta": {
+        "callee": "loadContext",
+        "errors": [
+          "CourseNotFound",
+          "DbError",
+          "InstitutionNotFound",
+          "InstitutionMismatch",
+          "CourseForbidden",
+          "CourseChanged"
+        ],
+        "location": {
+          "filePath": "packages/core/src/courses/save-course.ts",
+          "line": 365,
+          "column": 46
+        }
+      },
+      "invoke": {
+        "id": "loadContext",
+        "src": "loadContext",
+        "onDone": {
+          "target": "#checkHardRules"
+        },
+        "onError": {
+          "target": "#failed"
+        }
+      }
+    },
+    "checkHardRules": {
+      "id": "checkHardRules",
+      "meta": {
+        "callee": "checkHardRules",
+        "errors": [
+          "DbError",
+          "CourseRejected"
+        ],
+        "location": {
+          "filePath": "packages/core/src/courses/save-course.ts",
+          "line": 385,
+          "column": 12
+        }
+      },
+      "invoke": {
+        "id": "checkHardRules",
+        "src": "checkHardRules",
+        "onDone": {
+          "target": "#persist"
+        },
+        "onError": {
+          "target": "#failed"
+        }
+      }
+    },
+    "persist": {
+      "id": "persist",
+      "meta": {
+        "callee": "persist",
+        "errors": [
+          "DbError",
+          "CourseChanged",
+          "CourseRejected",
+          "IdempotencyKeyInUse"
+        ],
+        "location": {
+          "filePath": "packages/core/src/courses/save-course.ts",
+          "line": 386,
+          "column": 12
+        }
+      },
+      "invoke": {
+        "id": "persist",
+        "src": "persist",
+        "onDone": {
+          "target": "#done"
+        },
+        "onError": {
+          "target": "#failed"
+        }
+      }
+    },
+    "done": {
+      "id": "done",
+      "type": "final"
+    },
+    "failed": {
+      "id": "failed",
+      "type": "final",
+      "description": "Fails with: IdempotencyKeyReused | CourseNotFound | DbError | InstitutionNotFound | InstitutionMismatch | CourseForbidden | CourseChanged | CourseRejected | IdempotencyKeyInUse",
+      "meta": {
+        "errors": [
+          "IdempotencyKeyReused",
+          "CourseNotFound",
+          "DbError",
+          "InstitutionNotFound",
+          "InstitutionMismatch",
+          "CourseForbidden",
+          "CourseChanged",
+          "CourseRejected",
+          "IdempotencyKeyInUse"
+        ]
+      }
+    }
+  }
+}

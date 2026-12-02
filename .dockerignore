@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.astro
+**/coverage
+.git
+.github
+.env
+**/.env
+apps/web
+apps/cli
+gateway

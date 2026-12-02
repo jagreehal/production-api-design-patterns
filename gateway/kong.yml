@@ -1,0 +1,113 @@
+# Kong in front of course-catalogue-api: one service, the public routes, the edge rules.
+# DB-less (Kong 3.9): Kong loads this file at start, so a change means `pnpm gateway:up` again.
+# Each plugin says in one line why it lives at the edge rather than in Node.
+# The split is explained in apps/api/docs/security/gateway-and-node.md.
+_format_version: '3.0'
+
+services:
+  - name: course-catalogue-api
+    # The API runs on your machine (pnpm dev:memory), not in Compose.
+    url: http://host.docker.internal:3001
+    connect_timeout: 2000
+    # Slower than Node's own work should ever be; a stuck request fails here, not in the client.
+    read_timeout: 5000
+    write_timeout: 5000
+    # One retry, on connection failures only. Kong never retries once the request has reached Node.
+    retries: 1
+    routes:
+      # Exactly the contract's paths (contracts/openapi.json), so anything else answers 404 at
+      # the edge. /health, /ready and /openapi.json are not routed: probes hit the pod directly.
+      - name: courses-collection
+        paths: ['~/v1/courses$']
+        methods: [GET, POST]
+        protocols: [https]
+        strip_path: false
+      - name: courses-item
+        paths: ['~/v1/courses/[^/]+$']
+        methods: [GET, PUT, PATCH]
+        protocols: [https]
+        strip_path: false
+
+plugins:
+  # Edge: the gateway counts across every pod and drops the request before it costs a process.
+  - name: rate-limiting
+    config:
+      # The per-second cap stops bursts (the smoke test proves it with 60 at once); the
+      # per-minute cap is the sustained rate.
+      second: 20
+      minute: 600
+      # No consumers, so count per client IP. Behind a load balancer, set trusted_ips and
+      # real_ip_header in Kong's config or every client shares the balancer's IP.
+      limit_by: ip
+      # shortcut: counters live in this one Kong node. With more than one, use policy: redis,
+      # or the real limit is the limit times the number of nodes.
+      policy: local
+
+  # Edge: an oversized body is refused before its bytes cross the network. Node's
+  # express.json({ limit: '1mb' }) stays as the backstop for anything that reaches the pod directly.
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 1
+      size_unit: megabytes
+
+  # Both: Kong makes the id at the edge, Node keeps it (src/http/security.ts checks it looks like
+  # a token, or makes its own) and puts it in error bodies, logs and the trace. Kong keeps an id
+  # a client sent, which is why Node validates it.
+  - name: correlation-id
+    config:
+      header_name: x-request-id
+      generator: uuid
+      echo_downstream: true
+
+  # Both: Helmet sets the same header in Node. Here it also covers answers Node never sees
+  # (413, 429). `add` leaves a header Node already set alone.
+  - name: response-transformer
+    config:
+      add:
+        headers:
+          - 'Strict-Transport-Security:max-age=31536000; includeSubDomains'
+
+  # Edge: the trace starts at the trust boundary, so it shows time spent in Kong as well as in Node.
+  - name: opentelemetry
+    config:
+      # autotel-devtools (pnpm devtools) or any OTLP receiver on your machine.
+      traces_endpoint: http://host.docker.internal:4318/v1/traces
+      resource_attributes:
+        service.name: kong-gateway
+      propagation:
+        # Ignore a client's traceparent: honouring it would let a caller pick trace ids and
+        # force sampling. Start a new trace and pass it on to Node as W3C.
+        extract: []
+        inject: [w3c]
+        default_format: w3c
+
+  # Node, not here (yet): the jwt plugin.
+  # Node must verify every token whatever Kong does. The core's signIn is shared with the CLI and
+  # the web app, which do not go through Kong, and anything that reaches the pod could forge an
+  # identity header, so only a signature counts. Kong's jwt plugin would also turn away today's
+  # callers: legacy HS256 tokens have no iss claim (the plugin looks the consumer up by one) and
+  # may arrive in a `token` header (src/http/auth.ts). Enable it once every caller uses the
+  # identity provider, as an extra gate that keeps junk away from Node:
+  #
+  # - name: jwt
+  #   config:
+  #     header_names: [authorization]
+  #     uri_param_names: [] # never from a query string: URLs land in logs
+  #     cookie_names: []
+  #     key_claim_name: iss
+  #     claims_to_verify: [exp]
+  #     maximum_expiration: 3600
+
+# The identity provider, as the one consumer the jwt plugin would accept. Its key is the iss it
+# signs (JWT_ISSUER in Node); the public key is the same PEM as JWT_PUBLIC_KEY_FILE.
+#
+# consumers:
+#   - username: identity-provider
+#     jwt_secrets:
+#       - key: https://idp.example.com/
+#         algorithm: RS256
+#         secret: unused-with-rs256 # decK requires it; RS256 checks rsa_public_key.
+#         rsa_public_key: |
+#           -----BEGIN PUBLIC KEY-----
+#           ...
+#           -----END PUBLIC KEY-----

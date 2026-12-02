@@ -1,0 +1,44 @@
+# Kong in front of the API running on your machine. From the repo root:
+#   pnpm gateway:up     # needs the API on :3001 (cd apps/api && pnpm dev:memory)
+#   pnpm gateway:smoke
+#   pnpm gateway:down
+name: course-catalogue-gateway
+
+services:
+  kong:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: 'off'
+      KONG_PREFIX: /var/run/kong # Runtime files go here, so the image can stay read-only.
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      # HTTPS only, on Kong's own self-signed certificate (curl -k). A real deployment mounts
+      # its certificate with KONG_SSL_CERT and KONG_SSL_CERT_KEY, or terminates TLS at a load balancer.
+      KONG_PROXY_LISTEN: 0.0.0.0:8443 ssl
+      # No Admin API: the config is this file, so nothing can change it at run time.
+      KONG_ADMIN_LISTEN: 'off'
+      # Don't announce Kong or its version in response headers.
+      KONG_HEADERS: 'off'
+      # Kong's spans for the opentelemetry plugin. The default rate is 1%; keep every trace and
+      # leave sampling to a collector that sees Kong's and Node's spans together.
+      KONG_TRACING_INSTRUMENTATIONS: all
+      KONG_TRACING_SAMPLING_RATE: '1.0'
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+    ports:
+      - '127.0.0.1:8443:8443'
+    # Docker Desktop and OrbStack provide host.docker.internal; Linux needs this line.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./kong.yml:/etc/kong/kong.yml:ro
+    read_only: true
+    tmpfs: # Kong's only writable paths.
+      - /tmp:uid=1001,gid=1001
+      - /var/run/kong:uid=1001,gid=1001
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test: [CMD, kong, health]
+      interval: 2s
+      timeout: 5s
+      retries: 30
